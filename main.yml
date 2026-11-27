@@ -1,0 +1,21 @@
+name: Practice Workflow
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Print message
+        run: echo "Hello GitHub Actions"
+
+      - name: Check system information
+        run: uname -a
+
+      - name: Display current directory
+        run: pwd
