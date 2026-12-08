@@ -9,3 +9,6 @@ jobs:
 
     with:
       name: "Ajay"
+
+    secrets:
+      my_secret: ${{ secrets.MY_SECRET }}
