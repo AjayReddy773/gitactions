@@ -5,6 +5,8 @@ on:
     branches:
       - main
 
+  workflow_dispatch:
+
 permissions:
   id-token: write
   contents: read
@@ -14,17 +16,50 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+
+      # Step 1: Checkout source code
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # Step 2: Validate repository variables
+      - name: Validate AWS Configuration
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+          S3_BUCKET: ${{ vars.S3_BUCKET }}
+        run: |
+          if [ -z "$AWS_REGION" ]; then
+            echo "ERROR: AWS_REGION is missing"
+            exit 1
+          fi
+
+          if [ -z "$AWS_ROLE_ARN" ]; then
+            echo "ERROR: AWS_ROLE_ARN is missing"
+            exit 1
+          fi
+
+          if [ -z "$S3_BUCKET" ]; then
+            echo "ERROR: S3_BUCKET is missing"
+            exit 1
+          fi
+
+          echo "AWS configuration validated successfully"
+          echo "AWS Region: $AWS_REGION"
+
+      # Step 3: Authenticate AWS using OIDC
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: GitHubActionsS3Session
 
+      # Step 4: Verify AWS identity
       - name: Verify AWS Identity
         run: aws sts get-caller-identity
 
+      # Step 5: Access S3 bucket
       - name: Access S3 Bucket
-        run: aws s3 ls s3://${{ vars.S3_BUCKET }}
+        env:
+          S3_BUCKET: ${{ vars.S3_BUCKET }}
+        run: aws s3 ls "s3://$S3_BUCKET"
