@@ -1,6 +1,11 @@
+name: call reusable workflow
+
 on:
   push:
 
 jobs:
-  call-test:
+  call-greetings:
     uses: ./.github/workflows/reusable.yml
+
+    with:
+      name: "Ajay"
