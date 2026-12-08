@@ -42,3 +42,4 @@ jobs:
       - name: Verify AWS Identity
         run: aws sts get-caller-identity
       - name: Access S3 Bucket
+        run: aws s3 ls s3://${{ vars.S3_BUCKET }}
