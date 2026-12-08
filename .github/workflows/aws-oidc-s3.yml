@@ -5,8 +5,6 @@ on:
     branches:
       - main
 
-  workflow_dispatch:
-
 permissions:
   id-token: write
   contents: read
@@ -16,50 +14,34 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-
-      # Step 1: Checkout source code
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Step 2: Validate repository variables
-      - name: Validate AWS Configuration
-        env:
-          AWS_REGION: ${{ vars.AWS_REGION }}
-          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
-          S3_BUCKET: ${{ vars.S3_BUCKET }}
+      # ADD THIS STEP
+      - name: Debug OIDC Claims
         run: |
-          if [ -z "$AWS_REGION" ]; then
-            echo "ERROR: AWS_REGION is missing"
-            exit 1
-          fi
-
-          if [ -z "$AWS_ROLE_ARN" ]; then
-            echo "ERROR: AWS_ROLE_ARN is missing"
-            exit 1
-          fi
-
-          if [ -z "$S3_BUCKET" ]; then
-            echo "ERROR: S3_BUCKET is missing"
-            exit 1
-          fi
-
-          echo "AWS configuration validated successfully"
-          echo "AWS Region: $AWS_REGION"
-
-      # Step 3: Authenticate AWS using OIDC
+          python3 - <<'PY'
+          import os, json, base64, urllib.request
+          url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=sts.amazonaws.com"
+          req = urllib.request.Request(
+              url,
+              headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]}
+          )
+          token = json.load(urllib.request.urlopen(req))["value"]
+          payload = token.split(".")[1]
+          payload += "=" * (-len(payload) % 4)
+          claims = json.loads(base64.urlsafe_b64decode(payload))
+          for key in ["aud", "sub", "repository", "repository_id",
+                      "repository_owner", "repository_owner_id", "ref"]:
+              print(f"{key}: {claims.get(key)}")
+          PY
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
-          role-session-name: GitHubActionsS3Session
 
-      # Step 4: Verify AWS identity
       - name: Verify AWS Identity
         run: aws sts get-caller-identity
 
-      # Step 5: Access S3 bucket
       - name: Access S3 Bucket
-        env:
-          S3_BUCKET: ${{ vars.S3_BUCKET }}
-        run: aws s3 ls "s3://$S3_BUCKET"
